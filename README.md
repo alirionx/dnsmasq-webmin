@@ -160,10 +160,10 @@ curl $API/render/text
 The build needs uv, npm and `dpkg-deb`.
 
 ```bash
-PY=3.13 packaging/deb/build-deb.sh   # Debian 13 trixie  → dist/dnsmasq-webmin_0.2.0-1+py313_amd64.deb
-PY=3.12 packaging/deb/build-deb.sh   # Ubuntu 24.04      → dist/dnsmasq-webmin_0.2.0-1+py312_amd64.deb
+PY=3.13 packaging/deb/build-deb.sh   # Debian 13 trixie  → dist/dnsmasq-webmin_0.3.0-1+py313_amd64.deb
+PY=3.12 packaging/deb/build-deb.sh   # Ubuntu 24.04      → dist/dnsmasq-webmin_0.3.0-1+py312_amd64.deb
 
-sudo apt install ./dist/dnsmasq-webmin_0.2.0-1+py313_amd64.deb
+sudo apt install ./dist/dnsmasq-webmin_0.3.0-1+py313_amd64.deb
 ```
 
 - The app is installed in `/opt/dnsmasq-webmin` with its Python dependencies bundled in `/opt/dnsmasq-webmin/lib`,
