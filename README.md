@@ -1,51 +1,51 @@
 # dnsmasq-webmin
 
-FastAPI-App mit Vue-Weboberfläche zum Verwalten von dnsmasq-Sub-Configs (DNS-Einträge und DHCP-Ranges) in `/etc/dnsmasq.d/`.
-Die Grundconfig (`/etc/dnsmasq.conf`) wird nie angefasst.
+FastAPI app with a Vue web UI to manage dnsmasq sub config files (DNS entries and DHCP ranges) in `/etc/dnsmasq.d/`.
+The main configuration (`/etc/dnsmasq.conf`) is never touched.
 
-## Funktionsweise
+## How it works
 
-- Datastore: [TinyDB](https://tinydb.readthedocs.io) (JSON-Dokumente, eine Datei). Ein Dokument pro Config-File.
-- Jede Änderung schreibt die betroffene Datei sofort und atomar (Temp-Datei + Rename) nach
-  `<conf_dir>/<prefix><kind>-<name>.conf`, z.B. `/etc/dnsmasq.d/webmin-dns-home.conf`.
-- Die App ändert oder löscht nur Dateien, die mit dem Prefix beginnen **und** in der ersten Zeile den
-  Marker `# Managed by dnsmasq-webmin ...` tragen. Fremde Dateien bleiben unberührt.
-- Alle Felder, die in der Config landen, werden über Pydantic-Patterns validiert (keine Kommas,
-  Slashes oder Zeilenumbrüche), damit sich nichts in die Config einschleusen lässt.
+- Data store: [TinyDB](https://tinydb.readthedocs.io) (JSON documents, a single file). One document per config file.
+- Every change writes the affected file immediately and atomically (temp file + rename) to
+  `<conf_dir>/<prefix><kind>-<name>.conf`, e.g. `/etc/dnsmasq.d/webmin-dns-home.conf`.
+- The app only changes or deletes files that start with the prefix **and** carry the marker
+  `# Managed by dnsmasq-webmin ...` in the first line. Other files are left alone.
+- All fields that end up in the config are validated with Pydantic patterns (no commas, slashes or line
+  breaks), so nothing can be injected into the config.
 
-dnsmasq muss das Verzeichnis einlesen (Debian/Ubuntu: Standard), in `/etc/dnsmasq.conf`:
+dnsmasq has to read the directory (default on Debian/Ubuntu), in `/etc/dnsmasq.conf`:
 
 ```
 conf-dir=/etc/dnsmasq.d/,*.conf
 ```
 
-Nach Änderungen muss dnsmasq neu gestartet werden. Läuft dnsmasq als systemd-Unit (Standard), geht das
-über die Weboberfläche bzw. `POST /api/service/restart` – siehe [dnsmasq neu starten](#dnsmasq-neu-starten).
+dnsmasq has to be restarted after changes. If it runs as a systemd unit (the default), this can be done in the
+web UI or with `POST /api/service/restart`, see [Restarting dnsmasq](#restarting-dnsmasq).
 
-## Installation & Start
+## Installation & start
 
-Voraussetzung ist [uv](https://docs.astral.sh/uv/getting-started/installation/).
+[uv](https://docs.astral.sh/uv/getting-started/installation/) is required.
 
 ```bash
-# legt .venv an, mit genau den Versionen aus uv.lock
+# creates .venv with exactly the versions from uv.lock
 uv sync --locked --extra dev
 
-# Weboberfläche bauen (Node.js >= 20)
+# build the web UI (Node.js 20.19+ or 22.12+)
 (cd frontend && npm ci && npm run build)
 
 .venv/bin/python -m app.main
 ```
 
-- Weboberfläche: http://127.0.0.1:5000/
-- API-Doku: http://127.0.0.1:5000/docs
+- Web UI: http://127.0.0.1:5000/
+- API docs: http://127.0.0.1:5000/docs
 
-Existiert `frontend/dist/` nicht, läuft nur die API.
+Without `frontend/dist/` only the API is served.
 
-Die Python-Versionen stehen in `uv.lock` und gelten für Entwicklung, CI, Docker-Image und Debian-Pakete.
-Nach einer Änderung der Abhängigkeiten in `pyproject.toml`: `uv lock`. Alle Versionen aktualisieren:
-`uv lock --upgrade` (nimmt nur Versionen, die mindestens 3 Tage alt sind).
+The Python package versions are locked in `uv.lock`, for development, CI, the Docker image and the Debian packages.
+After changing the dependencies in `pyproject.toml`, run `uv lock`. To update all versions, run
+`uv lock --upgrade` (it only takes versions that are at least 3 days old).
 
-### Konfiguration (Umgebungsvariablen oder `.env`)
+### Configuration (environment variables or `.env`)
 
 | Variable                          | Default                             |
 |-----------------------------------|-------------------------------------|
@@ -53,90 +53,91 @@ Nach einer Änderung der Abhängigkeiten in `pyproject.toml`: `uv lock`. Alle Ve
 | `DNSMASQ_WEBMIN_DB_PATH`          | `/tmp/dnsmasq-webmin/db.json`       |
 | `DNSMASQ_WEBMIN_FILE_PREFIX`      | `webmin-`                           |
 | `DNSMASQ_WEBMIN_WRITE_ON_CHANGE`  | `true`                              |
-| `APP_DEBUG`                       | `false` (Auto-Reload, nur bei `python -m app.main`) |
-| `APP_HOST`                        | `0.0.0.0` (nur bei `python -m app.main`) |
-| `APP_PORT`                        | `5000` (nur bei `python -m app.main`) |
-| `DNSMASQ_WEBMIN_FRONTEND_DIR`     | `frontend/dist` im Projekt          |
-| `DNSMASQ_WEBMIN_SYSTEMD_UNIT`     | `dnsmasq.service` (leer = Restart deaktiviert) |
+| `APP_DEBUG`                       | `false` (auto-reload, only with `python -m app.main`) |
+| `APP_HOST`                        | `0.0.0.0` (only with `python -m app.main`) |
+| `APP_PORT`                        | `5000` (only with `python -m app.main`) |
+| `DNSMASQ_WEBMIN_FRONTEND_DIR`     | `frontend/dist` in the project      |
+| `DNSMASQ_WEBMIN_SYSTEMD_UNIT`     | `dnsmasq.service` (empty = restart disabled) |
 
-Zum lokalen Testen ohne root:
+For local testing without root:
 
 ```bash
 DNSMASQ_WEBMIN_CONF_DIR=./data/dnsmasq.d DNSMASQ_WEBMIN_DB_PATH=./data/db.json APP_DEBUG=true .venv/bin/python -m app.main
 ```
 
-## Weboberfläche
+## Web UI
 
-Vue 3 + [Vuetify](https://vuetifyjs.com), gebaut mit Vite. Optik wie cloudinit-nocloud-configurator: dunkles Theme
-als Standard, Akzent Mint/Lachs, feste Sidebar, Schrift Inter (lokal gebündelt), Icons von Lucide.
-Quellcode in `frontend/src/`:
+Vue 3 + [Vuetify](https://vuetifyjs.com), built with Vite. Same look as cloudinit-nocloud-configurator: dark theme
+by default, mint/salmon accents, fixed sidebar, Inter font (bundled locally), Lucide icons.
+Source code in `frontend/src/`:
 
-| Datei | Inhalt |
+| File | Content |
 |---|---|
-| `views/ConfigFilesView.vue` | Config-Files und deren Einträge (für DNS und DHCP) |
-| `views/RenderView.vue` | Gerenderte Configs, „Sync to disk“ |
-| `components/*Dialog.vue` | Formulare (Anlegen/Bearbeiten/Löschen) |
-| `kinds.js` | Tabellenspalten und Texte je Typ (dns/dhcp) |
-| `rules.js` | Client-Validierung (Backend bleibt maßgeblich) |
-| `plugins/vuetify.js` | Farbpalette (hell/dunkel) und Komponenten-Defaults |
-| `styles/app.css` | globale Styles (Schrift, Seitenlayout, Tabellen) |
-| `theme.js` | Theme-Umschaltung, gespeichert im Browser |
-| `api.js` | Fetch-Wrapper für `/api` |
+| `App.vue` | Layout with the sidebar; the app version at the bottom comes from `frontend/package.json` |
+| `views/ConfigFilesView.vue` | Config files and their entries (for DNS and DHCP) |
+| `views/RenderView.vue` | Rendered configs, "Sync to disk" |
+| `components/*Dialog.vue` | Forms (create/edit/delete) |
+| `kinds.js` | Table columns and texts per kind (dns/dhcp) |
+| `rules.js` | Client-side validation (the backend stays authoritative) |
+| `plugins/vuetify.js` | Color palette (light/dark) and component defaults |
+| `styles/app.css` | Global styles (font, page layout, tables) |
+| `theme.js` | Theme switch, stored in the browser |
+| `api.js` | Fetch wrapper for `/api` |
 
-Entwicklung mit Hot-Reload: Backend auf Port 5000 starten, dann
+Development with hot reload: start the backend on port 5000, then
 
 ```bash
-cd frontend && npm run dev   # http://localhost:5173, /api wird an :5000 weitergeleitet
+cd frontend && npm run dev   # http://localhost:5173, /api is forwarded to :5000
 ```
 
-Anderes Backend: `API_URL=http://127.0.0.1:8080 npm run dev`.
+Different backend: `API_URL=http://127.0.0.1:8080 npm run dev`.
 
 ## Endpoints
 
-Alle API-Pfade liegen unter `/api`. `{kind}` ist `dns` oder `dhcp`.
+All API paths are below `/api`. `{kind}` is `dns` or `dhcp`.
 
-| Methode | Pfad                                   | Beschreibung                                |
+| Method  | Path                                   | Description                                 |
 |---------|----------------------------------------|---------------------------------------------|
-| GET/POST| `/{kind}-files`                        | Config-Files auflisten / anlegen            |
-| GET/PATCH/DELETE | `/{kind}-files/{name}`        | Lesen / Beschreibung ändern, umbenennen / löschen |
-| GET     | `/{kind}-files/{name}/render`          | Einzelnes File als `text/plain`             |
-| GET/POST| `/{kind}-files/{name}/entries`         | Einträge auflisten / hinzufügen             |
-| GET/PUT/DELETE | `/{kind}-files/{name}/entries/{id}` | Eintrag lesen / ersetzen / löschen     |
-| GET     | `/render[?kind=dns]`                   | Alle Files gerendert (JSON)                 |
-| GET     | `/render/text[?kind=dns]`              | Alle Files gerendert als ein Text           |
-| POST    | `/sync`                                | Alle Files neu schreiben, verwaiste entfernen |
-| GET     | `/service`                             | systemd-Status von dnsmasq                  |
-| POST    | `/service/restart`                     | `dnsmasq --test`, dann `systemctl restart`  |
+| GET/POST| `/{kind}-files`                        | List / create config files                  |
+| GET/PATCH/DELETE | `/{kind}-files/{name}`        | Read / change description, rename / delete  |
+| GET     | `/{kind}-files/{name}/render`          | Single file as `text/plain`                 |
+| GET/POST| `/{kind}-files/{name}/entries`         | List / add entries                          |
+| GET/PUT/DELETE | `/{kind}-files/{name}/entries/{id}` | Read / replace / delete an entry        |
+| GET     | `/render[?kind=dns]`                   | All files rendered (JSON)                   |
+| GET     | `/render/text[?kind=dns]`              | All files rendered as one text              |
+| POST    | `/sync`                                | Rewrite all files, remove orphaned ones     |
+| GET     | `/service`                             | systemd status of dnsmasq                   |
+| POST    | `/service/restart`                     | `dnsmasq --test`, then `systemctl restart`  |
 
-## dnsmasq neu starten
+## Restarting dnsmasq
 
-Der Restart wird nur angeboten, wenn alle Bedingungen erfüllt sind:
+The restart is only offered if all conditions are met:
 
-1. Das System läuft mit systemd (`/run/systemd/system` existiert),
-2. die Unit (`DNSMASQ_WEBMIN_SYSTEMD_UNIT`, Default `dnsmasq.service`) ist in systemd geladen.
+1. the system runs systemd (`/run/systemd/system` exists),
+2. the unit (`DNSMASQ_WEBMIN_SYSTEMD_UNIT`, default `dnsmasq.service`) is loaded in systemd.
 
-Sonst liefert `GET /api/service` `"available": false` mit Begründung, und die Weboberfläche blendet Status und
-Restart-Button aus.
+Otherwise `GET /api/service` returns `"available": false` with a reason, and the web UI hides the status and the
+restart button.
 
-Vor jedem Restart läuft `dnsmasq --test` gegen die komplette System-Config. Schlägt der Test fehl, wird **nicht**
-neu gestartet (HTTP 422 mit der Ausgabe von dnsmasq), damit eine kaputte Config DNS/DHCP nicht lahmlegt.
+Before every restart, `dnsmasq --test` checks the complete system configuration. If the test fails, dnsmasq is **not**
+restarted (HTTP 422 with the output of dnsmasq), so a broken config does not take down DNS/DHCP.
 
-`systemctl restart` braucht root-Rechte (oder eine passende polkit-Regel). Ohne Rechte kommt HTTP 502 mit der
-Meldung von systemctl; es wird nie interaktiv nach einem Passwort gefragt (`--no-ask-password`).
+`systemctl restart` needs root privileges (or a matching polkit rule). Without them, the API returns HTTP 502 with the
+message from systemctl; it never asks for a password interactively (`--no-ask-password`).
 
-## Beispiele
+## Examples
 
 ```bash
 API=http://127.0.0.1:5000/api
 
 curl -X POST $API/dns-files -H 'content-type: application/json' \
-  -d '{"name": "home", "description": "Heimnetz"}'
+  -d '{"name": "home", "description": "Home network"}'
 
 # A/AAAA + PTR:  host-record=nas.home.lan,nas,192.168.1.10
 curl -X POST $API/dns-files/home/entries -H 'content-type: application/json' \
   -d '{"type": "host-record", "names": ["nas.home.lan", "nas"], "ipv4": "192.168.1.10"}'
 
-# Domain inkl. Subdomains:  address=/ads.example/0.0.0.0
+# Domain including subdomains:  address=/ads.example/0.0.0.0
 curl -X POST $API/dns-files/home/entries -H 'content-type: application/json' \
   -d '{"type": "address", "domains": ["ads.example"], "ip": "0.0.0.0"}'
 
@@ -154,9 +155,9 @@ curl $API/dns-files/home/render
 curl $API/render/text
 ```
 
-## Debian-Paket (systemd-Service)
+## Debian package (systemd service)
 
-Der Build braucht uv, npm und `dpkg-deb`.
+The build needs uv, npm and `dpkg-deb`.
 
 ```bash
 PY=3.13 packaging/deb/build-deb.sh   # Debian 13 trixie  → dist/dnsmasq-webmin_0.2.0-1+py313_amd64.deb
@@ -165,22 +166,22 @@ PY=3.12 packaging/deb/build-deb.sh   # Ubuntu 24.04      → dist/dnsmasq-webmin
 sudo apt install ./dist/dnsmasq-webmin_0.2.0-1+py313_amd64.deb
 ```
 
-- App unter `/opt/dnsmasq-webmin`, Python-Abhängigkeiten gebündelt in `/opt/dnsmasq-webmin/lib`,
-  läuft mit dem System-`python3`. Die nativen Module sind an die Python-Version gebunden, daher gibt es je
-  Ziel-Distribution ein eigenes Paket (`PY`, nur amd64). Debian 12 (Python 3.11) wird nicht unterstützt.
-- Service `dnsmasq-webmin.service` wird bei der Installation aktiviert und gestartet.
-- Konfiguration: `/etc/dnsmasq-webmin/dnsmasq-webmin.env` (conffile, bleibt bei Updates erhalten),
-  danach `sudo systemctl restart dnsmasq-webmin`.
-- Datenbank: `/var/lib/dnsmasq-webmin/db.json`.
-- Der Service läuft als root (Schreibzugriff auf `/etc/dnsmasq.d`, Restart von dnsmasq), ist aber per systemd
-  gehärtet: Dateisystem read-only bis auf `/etc/dnsmasq.d` und das State-Dir, kein Home, private `/tmp` und
-  `/dev`, `NoNewPrivileges`, `MemoryDenyWriteExecute` u.a.
-- `apt purge` löscht Datenbank und Config, die generierten Dateien in `/etc/dnsmasq.d` bleiben bewusst liegen.
+- The app is installed in `/opt/dnsmasq-webmin` with its Python dependencies bundled in `/opt/dnsmasq-webmin/lib`,
+  and runs with the system `python3`. The native modules are tied to the Python version, so there is a separate
+  package per target distribution (`PY`, amd64 only). Debian 12 (Python 3.11) is not supported.
+- The service `dnsmasq-webmin.service` is enabled and started during installation.
+- Configuration: `/etc/dnsmasq-webmin/dnsmasq-webmin.env` (conffile, kept on updates),
+  then `sudo systemctl restart dnsmasq-webmin`.
+- Database: `/var/lib/dnsmasq-webmin/db.json`.
+- The service runs as root (write access to `/etc/dnsmasq.d`, restart of dnsmasq), but is hardened with systemd:
+  read-only file system except `/etc/dnsmasq.d` and the state dir, no home, private `/tmp` and `/dev`,
+  `NoNewPrivileges`, `MemoryDenyWriteExecute` and more.
+- `apt purge` deletes the database and the configuration; the generated files in `/etc/dnsmasq.d` are kept on purpose.
 
 ## Docker
 
-Multi-Stage-Build auf Alpine-Basis: Node baut die SPA, uv installiert die Abhängigkeiten aus `uv.lock`
-(nur fertige Wheels, kein Compiler), das Runtime-Image enthält nur Python, venv, App und `dist/`. Läuft als User `app` (uid 10001).
+Multi-stage build based on Alpine: Node builds the SPA, uv installs the dependencies from `uv.lock` (prebuilt wheels
+only, no compiler), the runtime image contains only Python, the venv, the app and `dist/`. Runs as user `app` (uid 10001).
 
 ```bash
 docker build -t dnsmasq-webmin .
@@ -192,22 +193,22 @@ docker run -d --name dnsmasq-webmin \
   dnsmasq-webmin
 ```
 
-- `/etc/dnsmasq.d`: Conf-Dir des Hosts. Der Container-User (uid 10001) braucht Schreibrechte, z.B.
-  `sudo setfacl -m u:10001:rwx /etc/dnsmasq.d` – oder den Container mit `--user 0` starten.
-- `/data`: TinyDB (`/data/db.json`). Als Named Volume persistent über Container-Updates hinweg.
-- Im Container gibt es kein systemd, daher ist der dnsmasq-Restart dort nicht verfügbar (Button ausgeblendet).
-  dnsmasq auf dem Host danach selbst neu starten: `sudo systemctl restart dnsmasq`.
+- `/etc/dnsmasq.d`: conf dir of the host. The container user (uid 10001) needs write access, e.g.
+  `sudo setfacl -m u:10001:rwx /etc/dnsmasq.d`, or start the container with `--user 0`.
+- `/data`: TinyDB (`/data/db.json`). As a named volume it persists across container updates.
+- There is no systemd in the container, so the dnsmasq restart is not available there (the button is hidden).
+  Restart dnsmasq on the host yourself afterwards: `sudo systemctl restart dnsmasq`.
 
 ## CI (GitHub Actions)
 
-Beide Workflows laufen nur bei Push auf `main` und testen vorher mit `pytest`.
+Both workflows only run on a push to `main` and run `pytest` first.
 
-| Workflow | Ergebnis |
+| Workflow | Result |
 |---|---|
-| `.github/workflows/docker.yml` | `ghcr.io/<owner>/dnsmasq-webmin:latest` und `:sha-<commit>` |
-| `.github/workflows/deb.yml` | GitHub-Release `v<version>-<run>` mit den `.deb` für Python 3.12 und 3.13 |
+| `.github/workflows/docker.yml` | `ghcr.io/<owner>/dnsmasq-webmin:latest` and `:sha-<commit>` |
+| `.github/workflows/deb.yml` | GitHub release `v<version>-<run>` with the `.deb` files for Python 3.12 and 3.13 |
 
-Die Debian-Revision ist die Workflow-Laufnummer, jede neue Version ist damit ein Upgrade der vorherigen.
+The Debian revision is the workflow run number, so every new version is an upgrade of the previous one.
 
 ## Tests
 
@@ -215,18 +216,18 @@ Die Debian-Revision ist die Workflow-Laufnummer, jede neue Version ist damit ein
 uv run --locked --extra dev pytest
 ```
 
-## Secret-Scan vor dem Push
+## Secret scan before a push
 
 ```bash
 scripts/secret-scan.sh
 ```
 
-Prüft mit [gitleaks](https://github.com/gitleaks/gitleaks) die komplette Git-Historie und den Arbeitsstand
-(getrackte und neue Dateien, ohne alles aus `.gitignore`). Nutzt ein installiertes `gitleaks`, sonst das
-Docker-Image. Der Scan läuft bewusst nur lokal und ist nicht Teil der GitHub Actions.
+Checks the complete git history and the working tree (tracked and new files, without anything in `.gitignore`) with
+[gitleaks](https://github.com/gitleaks/gitleaks). Uses an installed `gitleaks`, otherwise the Docker image. The scan
+is local only on purpose and not part of the GitHub Actions.
 
-Exit-Codes: `0` sauber, `1` Secrets gefunden, `2` Scan konnte nicht laufen. Fehlalarme kommen in `.gitleaksignore`.
+Exit codes: `0` clean, `1` secrets found, `2` scan could not run. False positives go into `.gitleaksignore`.
 
-## Lizenz
+## License
 
 [Apache License 2.0](LICENSE)
