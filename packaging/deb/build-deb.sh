@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Builds dist/dnsmasq-webmin_<version>_amd64.deb (amd64 only)
+# Needs uv, npm and dpkg-deb.
 #
 #   PY=3.12            python3 version of the target distro (Ubuntu 24.04: 3.12, Debian 13: 3.13)
 #   REVISION=1         Debian revision (the python version is appended: 1+py313)
@@ -16,7 +17,6 @@ MAINTAINER="${MAINTAINER:-$(git -C "$ROOT" config user.name 2>/dev/null || echo 
 
 VERSION="$(python3 -c "import tomllib; print(tomllib.load(open('$ROOT/pyproject.toml', 'rb'))['project']['version'])")-$REVISION+py${PY/./}"
 PY_NEXT="${PY%.*}.$(( ${PY#*.} + 1 ))"
-CPTAG="cp${PY/./}"
 
 BUILD="$ROOT/build/deb/dnsmasq-webmin_${VERSION}_${ARCH}"
 OUT="$ROOT/dist"
@@ -33,16 +33,13 @@ cp -r "$ROOT/app" "$OPT/app"
 cp -r "$ROOT/frontend/dist" "$OPT/frontend/dist"
 find "$OPT" -name __pycache__ -type d -prune -exec rm -rf {} +
 
-echo ">> python dependencies for $CPTAG / $ARCH"
-python3 -c "import tomllib; print('\n'.join(tomllib.load(open('$ROOT/pyproject.toml', 'rb'))['project']['dependencies']))" \
-  > "$BUILD/requirements.txt"
-python3 -m pip install --quiet --disable-pip-version-check --no-compile \
-  --target "$OPT/lib" --only-binary=:all: \
-  --implementation cp --python-version "$PY" --abi "$CPTAG" \
-  --platform "manylinux_2_28_$WHEEL_ARCH" --platform "manylinux_2_17_$WHEEL_ARCH" \
-  --platform "manylinux2014_$WHEEL_ARCH" --platform "linux_$WHEEL_ARCH" \
+echo ">> python dependencies for Python $PY / $ARCH"
+# exactly the versions in uv.lock, resolved for the target python and not for the one on this machine
+uv export --quiet --locked --project "$ROOT" --no-emit-project --output-file "$BUILD/requirements.txt"
+uv pip install --quiet --target "$OPT/lib" --only-binary :all: --require-hashes --no-deps \
+  --python-version "$PY" --python-platform "$WHEEL_ARCH-manylinux_2_28" \
   -r "$BUILD/requirements.txt"
-rm -rf "$OPT/lib/bin" "$BUILD/requirements.txt"
+rm -rf "$OPT/lib/bin" "$OPT/lib/.lock" "$BUILD/requirements.txt"
 
 echo ">> system integration"
 install -Dm644 "$HERE/dnsmasq-webmin.service" "$BUILD/usr/lib/systemd/system/dnsmasq-webmin.service"

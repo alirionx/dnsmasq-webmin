@@ -10,13 +10,13 @@ RUN npm run build
 
 # --- Stage 2: install Python dependencies into a venv -------------------------
 FROM python:3.13-alpine AS backend
+COPY --from=ghcr.io/astral-sh/uv:0.13.17 /uv /usr/local/bin/uv
 WORKDIR /src
-COPY pyproject.toml ./
-# dependencies are taken from pyproject.toml (single source of truth); the app
+COPY pyproject.toml uv.lock ./
+# installs exactly the versions in uv.lock, prebuilt wheels only; the app
 # itself is not installed as package, it is copied into the runtime image
-RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies']))" > requirements.txt \
- && python -m venv /venv \
- && /venv/bin/pip install --no-cache-dir --only-binary=:all: -r requirements.txt
+RUN UV_PROJECT_ENVIRONMENT=/venv UV_PYTHON=/usr/local/bin/python UV_PYTHON_DOWNLOADS=never \
+    uv sync --locked --no-install-project --no-build --no-cache
 
 # --- Stage 3: runtime ------------------------------------------------------------
 FROM python:3.13-alpine

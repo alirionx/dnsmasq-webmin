@@ -7,7 +7,7 @@ version: 1
 commitPrefix: "Update dependencies:"
 
 tests:
-  - .venv/bin/pytest -q
+  - uv run --locked --extra dev pytest -q
   - cd frontend && npm ci --no-audit --no-fund && npm run build
   - docker build -t dnsmasq-webmin:deps-check .
 
@@ -24,8 +24,8 @@ couplings:
   - "vite and @vitejs/plugin-vue move together"
 
 notes:
-  - "No Python lockfile: pyproject.toml has only >= floors, builds install the newest versions"
-  - "After a change in pyproject.toml run .venv/bin/pip install -e '.[dev]' before the tests"
+  - "uv.lock is used by the CI, the Docker image and the Debian packages; pyproject.toml keeps its >= floors"
+  - "exclude-newer in pyproject.toml enforces the minimum release age, keep it equal to minReleaseAgeDays"
   - "Python packages need prebuilt wheels: musllinux for the Docker image, manylinux for Python 3.12 and 3.13 in packaging/deb/build-deb.sh"
   - "The frontend has no tests, only the build: check vuetify updates in the browser"
   - "The last test needs Docker"

@@ -24,9 +24,11 @@ Nach Änderungen muss dnsmasq neu gestartet werden. Läuft dnsmasq als systemd-U
 
 ## Installation & Start
 
+Voraussetzung ist [uv](https://docs.astral.sh/uv/getting-started/installation/).
+
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install -e '.[dev]'
+# legt .venv an, mit genau den Versionen aus uv.lock
+uv sync --locked --extra dev
 
 # Weboberfläche bauen (Node.js >= 20)
 (cd frontend && npm ci && npm run build)
@@ -38,6 +40,10 @@ python3 -m venv .venv
 - API-Doku: http://127.0.0.1:5000/docs
 
 Existiert `frontend/dist/` nicht, läuft nur die API.
+
+Die Python-Versionen stehen in `uv.lock` und gelten für Entwicklung, CI, Docker-Image und Debian-Pakete.
+Nach einer Änderung der Abhängigkeiten in `pyproject.toml`: `uv lock`. Alle Versionen aktualisieren:
+`uv lock --upgrade` (nimmt nur Versionen, die mindestens 3 Tage alt sind).
 
 ### Konfiguration (Umgebungsvariablen oder `.env`)
 
@@ -150,6 +156,8 @@ curl $API/render/text
 
 ## Debian-Paket (systemd-Service)
 
+Der Build braucht uv, npm und `dpkg-deb`.
+
 ```bash
 PY=3.13 packaging/deb/build-deb.sh   # Debian 13 trixie  → dist/dnsmasq-webmin_0.2.0-1+py313_amd64.deb
 PY=3.12 packaging/deb/build-deb.sh   # Ubuntu 24.04      → dist/dnsmasq-webmin_0.2.0-1+py312_amd64.deb
@@ -171,8 +179,8 @@ sudo apt install ./dist/dnsmasq-webmin_0.2.0-1+py313_amd64.deb
 
 ## Docker
 
-Multi-Stage-Build auf Alpine-Basis: Node baut die SPA, Python installiert die Abhängigkeiten (nur fertige
-Wheels, kein Compiler), das Runtime-Image enthält nur Python, venv, App und `dist/`. Läuft als User `app` (uid 10001).
+Multi-Stage-Build auf Alpine-Basis: Node baut die SPA, uv installiert die Abhängigkeiten aus `uv.lock`
+(nur fertige Wheels, kein Compiler), das Runtime-Image enthält nur Python, venv, App und `dist/`. Läuft als User `app` (uid 10001).
 
 ```bash
 docker build -t dnsmasq-webmin .
@@ -204,7 +212,7 @@ Die Debian-Revision ist die Workflow-Laufnummer, jede neue Version ist damit ein
 ## Tests
 
 ```bash
-.venv/bin/pytest
+uv run --locked --extra dev pytest
 ```
 
 ## Secret-Scan vor dem Push

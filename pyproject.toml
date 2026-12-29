@@ -20,6 +20,10 @@ dev = ["pytest>=8", "httpx>=0.27"]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
+[tool.uv]
+# versions younger than this are never locked, same rule as minReleaseAgeDays of the webapp-deps skill
+exclude-newer = "3 days"
+
 [tool.setuptools.packages.find]
 include = ["app*"]
 
