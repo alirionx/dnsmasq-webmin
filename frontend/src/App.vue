@@ -8,6 +8,7 @@ import ServiceControl from '@/components/ServiceControl.vue'
 import { KINDS } from '@/kinds'
 import { snackbar } from '@/notify'
 import { useThemeSwitch } from '@/theme'
+import { version } from '../package.json'
 
 const { dark, toggle } = useThemeSwitch()
 const { mdAndUp } = useDisplay()
@@ -62,7 +63,7 @@ const configNav = Object.entries(KINDS).map(([kind, meta]) => ({ title: meta.tit
 
       <template #append>
         <ServiceControl />
-        <v-list nav density="comfortable" class="px-3 pb-4">
+        <v-list nav density="comfortable" class="px-3 pb-1">
           <v-list-item
             :prepend-icon="dark ? Sun : Moon"
             :title="dark ? 'Light mode' : 'Dark mode'"
@@ -72,6 +73,7 @@ const configNav = Object.entries(KINDS).map(([kind, meta]) => ({ title: meta.tit
             @click="toggle"
           />
         </v-list>
+        <div class="app-version px-5 pb-4">Version {{ version }}</div>
       </template>
     </v-navigation-drawer>
 
@@ -101,6 +103,10 @@ const configNav = Object.entries(KINDS).map(([kind, meta]) => ({ title: meta.tit
 .brand-subtitle {
   font-size: 0.75rem;
   opacity: 0.75;
+}
+.app-version {
+  font-size: 0.7rem;
+  opacity: 0.7;
 }
 .sidebar :deep(.v-list-item--active) {
   background: rgb(var(--v-theme-surface-variant));
