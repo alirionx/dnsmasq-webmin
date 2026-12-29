@@ -9,7 +9,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # --- Stage 2: install Python dependencies into a venv -------------------------
-FROM python:3.12-alpine AS backend
+FROM python:3.13-alpine AS backend
 WORKDIR /src
 COPY pyproject.toml ./
 # dependencies are taken from pyproject.toml (single source of truth); the app
@@ -19,7 +19,7 @@ RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml
  && /venv/bin/pip install --no-cache-dir --only-binary=:all: -r requirements.txt
 
 # --- Stage 3: runtime ------------------------------------------------------------
-FROM python:3.12-alpine
+FROM python:3.13-alpine
 RUN addgroup -S -g 10001 app && adduser -S -u 10001 -G app -h /app app \
  && mkdir -p /data /etc/dnsmasq.d && chown app:app /data /etc/dnsmasq.d
 
