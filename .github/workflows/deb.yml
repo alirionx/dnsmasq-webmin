@@ -12,7 +12,23 @@ concurrency:
   cancel-in-progress: false # never abort half-published releases
 
 jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        # the python versions the packages are built for, see "Build packages"
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: pip install -e '.[dev]'
+      - run: pytest -q
+
   build-and-release:
+    needs: test
     runs-on: ubuntu-24.04
     env:
       # run_number increases with every run, so each package version is an upgrade
@@ -31,11 +47,6 @@ jobs:
           node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-
-      - name: Test
-        run: |
-          pip install -e '.[dev]'
-          pytest -q
 
       - name: Build packages
         run: |
